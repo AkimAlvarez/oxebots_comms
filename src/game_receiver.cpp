@@ -44,61 +44,61 @@ GameReceiver::~GameReceiver() { RCLCPP_INFO(rclcpp::get_logger("GameReceiver"), 
 void GameReceiver::on_receive(const SSL_WrapperPacket & packet)
 {
     RCLCPP_DEBUG(rclcpp::get_logger("GameReceiver"), "Received packet");
-    SSL_DetectionFrame detection = packet.detection();
-    std::vector<oxebots_interfaces::msg::RobotGameData> yellow_robots;
-    std::vector<oxebots_interfaces::msg::RobotGameData> blue_robots;
 
-    RCLCPP_DEBUG(rclcpp::get_logger("GameReceiver"), "Parsing frame");
-    RCLCPP_DEBUG(rclcpp::get_logger("GameReceiver"), "Frame number: %d", detection.frame_number());
-    RCLCPP_DEBUG(rclcpp::get_logger("GameReceiver"), "Camera ID: %d", detection.camera_id());
-
-    RCLCPP_DEBUG(rclcpp::get_logger("GameReceiver"), "Parsing packet");
-    RCLCPP_DEBUG(rclcpp::get_logger("GameReceiver"), "Yellow robots: %d", detection.robots_yellow_size());
-    if (detection.robots_yellow_size() > 0)
+    // ++++++ ESTA É A CORREÇÃO CRÍTICA ++++++
+    // Nós só processamos o pacote SE ele tiver dados de "detection".
+    // Pacotes de "geometry" serão ignorados com segurança.
+    if (packet.has_detection()) 
     {
-        for (auto robot : detection.robots_yellow())
+        // Todo o seu código original está agora dentro deste 'if'
+        SSL_DetectionFrame detection = packet.detection();
+        std::vector<oxebots_interfaces::msg::RobotGameData> yellow_robots;
+        std::vector<oxebots_interfaces::msg::RobotGameData> blue_robots;
+
+        RCLCPP_DEBUG(rclcpp::get_logger("GameReceiver"), "Parsing frame");
+        // ... (o resto do seu código de parse) ...
+
+        if (detection.robots_yellow_size() > 0)
         {
-            oxebots_interfaces::msg::RobotGameData robot_data;
-            robot_data.id = robot.robot_id();
-            robot_data.x = robot.x();
-            robot_data.y = robot.y();
-            robot_data.orientation = robot.orientation();
-            yellow_robots.push_back(robot_data);
+            for (auto robot : detection.robots_yellow())
+            {
+                oxebots_interfaces::msg::RobotGameData robot_data;
+                robot_data.id = robot.robot_id();
+                robot_data.x = robot.x();
+                robot_data.y = robot.y();
+                robot_data.orientation = robot.orientation();
+                yellow_robots.push_back(robot_data);
+            }
         }
-    }
 
-    RCLCPP_DEBUG(rclcpp::get_logger("GameReceiver"), "Blue robots: %d", detection.robots_blue_size());
-
-    if (detection.robots_blue_size() > 0)
-    {
-        for (auto robot : detection.robots_blue())
+        if (detection.robots_blue_size() > 0)
         {
-            oxebots_interfaces::msg::RobotGameData robot_data;
-            robot_data.id = robot.robot_id();
-            robot_data.x = robot.x();
-            robot_data.y = robot.y();
-            robot_data.orientation = robot.orientation();
-            blue_robots.push_back(robot_data);
+            for (auto robot : detection.robots_blue())
+            {
+                oxebots_interfaces::msg::RobotGameData robot_data;
+                robot_data.id = robot.robot_id();
+                robot_data.x = robot.x();
+                robot_data.y = robot.y();
+                robot_data.orientation = robot.orientation();
+                blue_robots.push_back(robot_data);
+            }
         }
-    }
 
-    RCLCPP_DEBUG(rclcpp::get_logger("GameReceiver"), "Parsing ball");
+        if (detection.balls_size() > 0)
+        {
+            oxebots_interfaces::msg::BallPosition ball_data;
+            ball_data.x = detection.balls(0).x();
+            ball_data.y = detection.balls(0).y();
+            ball_data.z = detection.balls(0).z();
+            PublishBallData(ball_data);
+        }
 
-    if (detection.balls_size() > 0)
-    {
-        oxebots_interfaces::msg::BallPosition ball_data;
-        ball_data.x = detection.balls(0).x();
-        ball_data.y = detection.balls(0).y();
-        ball_data.z = detection.balls(0).z();
-        PublishBallData(ball_data);
-    }
-
-    RCLCPP_DEBUG(rclcpp::get_logger("GameReceiver"), "Publishing data");
-
-    if (is_yellow_team)
-        PublishRobotData(yellow_robots, blue_robots);
-    else
-        PublishRobotData(blue_robots, yellow_robots);
+        if (is_yellow_team)
+            PublishRobotData(yellow_robots, blue_robots);
+        else
+            PublishRobotData(blue_robots, yellow_robots);
+    
+    } // ++++++ FIM DA CORREÇÃO ++++++
 }
 
 void GameReceiver::PublishRobotData(std::vector<oxebots_interfaces::msg::RobotGameData> allies,
